@@ -8,6 +8,7 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from './entities/user.entity';
+import bcrypt from 'bcrypt';
 
 @Injectable()
 export class UsersService {
@@ -16,8 +17,15 @@ export class UsersService {
     private usersRepository: Repository<User>,
   ) {}
 
+  hashPassword = (password: string) => {
+    const salt = bcrypt.genSaltSync(10);
+    const hash = bcrypt.hashSync(password, salt);
+    return hash;
+  };
+
   async create(createUserDto: CreateUserDto): Promise<User> {
-    const { email } = createUserDto;
+    const { email, password } = createUserDto;
+    const hashPassword = this.hashPassword(password);
 
     const isExist = await this.usersRepository.findOneBy({ email });
 
@@ -27,7 +35,11 @@ export class UsersService {
       );
     }
 
-    const user = this.usersRepository.create(createUserDto);
+    const user = this.usersRepository.create({
+      ...createUserDto,
+      password: hashPassword,
+    });
+
     return await this.usersRepository.save(user);
   }
 
