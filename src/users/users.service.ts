@@ -104,11 +104,34 @@ export class UsersService {
   }
 
   async update(id: number, updateUserDto: UpdateUserDto): Promise<User> {
-    await this.usersRepository.update(id, updateUserDto);
-    return await this.findOne(id);
+    try {
+      const result = await this.usersRepository.update(id, updateUserDto);
+
+      if (result.affected === 0) {
+        throw new NotFoundException(`Không tìm thấy user với id = ${id}`);
+      }
+
+      return await this.findOne(id);
+    } catch (error: unknown) {
+      if (error instanceof Error) {
+        throw new BadRequestException(error.message);
+      }
+      throw new BadRequestException('Lỗi khi cập nhật user');
+    }
   }
 
   async remove(id: number): Promise<void> {
-    await this.usersRepository.delete(id);
+    try {
+      const result = await this.usersRepository.delete(id);
+
+      if (result.affected === 0) {
+        throw new NotFoundException(`Không tìm thấy user với id = ${id}`);
+      }
+    } catch (error: unknown) {
+      if (error instanceof Error) {
+        throw new BadRequestException(error.message);
+      }
+      throw new BadRequestException('Lỗi khi xóa user');
+    }
   }
 }
