@@ -1,26 +1,102 @@
-import { Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { User } from './entities/user.entity';
 
 @Injectable()
 export class UsersService {
-  create(createUserDto: CreateUserDto) {
-    return 'This action adds a new user';
+  constructor(
+    @InjectRepository(User)
+    private usersRepository: Repository<User>,
+  ) {}
+
+  async create(createUserDto: CreateUserDto): Promise<User> {
+    const { email } = createUserDto;
+
+    const isExist = await this.usersRepository.findOneBy({ email });
+
+    if (isExist) {
+      throw new BadRequestException(
+        `Email: ${email} đã tồn tại. Vui lòng chọn email khác`,
+      );
+    }
+
+    const user = this.usersRepository.create(createUserDto);
+    return await this.usersRepository.save(user);
   }
 
-  findAll() {
-    return `This action returns all users`;
+  async findAll(
+    currentPage = 1,
+    limit = 10,
+    search?: string,
+  ): Promise<{
+    data: User[];
+    meta: {
+      currentPage: number;
+      pageSize: number;
+      totalItems: number;
+      totalPages: number;
+    };
+  }> {
+    const query = this.usersRepository.createQueryBuilder('user');
+
+    // Nếu có search thì filter theo name hoặc email
+    if (search) {
+      query.where('user.name LIKE :search OR user.email LIKE :search', {
+        search: `%${search}%`,
+      });
+    }
+
+    // Tổng số bản ghi
+    const totalItems = await query.getCount();
+
+    // Pagination
+    const pageSize = limit > 0 ? limit : 10;
+    const offset = (currentPage - 1) * pageSize;
+
+    const data = await query
+      .skip(offset)
+      .take(pageSize)
+      .orderBy('user.id', 'DESC') // sắp xếp mới nhất trước
+      .getMany();
+
+    return {
+      meta: {
+        currentPage,
+        pageSize,
+        totalItems,
+        totalPages: Math.ceil(totalItems / pageSize),
+      },
+      data,
+    };
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} user`;
+  async findOne(id: number): Promise<User> {
+    if (!id || isNaN(id) || id <= 0) {
+      throw new BadRequestException(`Id không hợp lệ: ${id}`);
+    }
+
+    const user = await this.usersRepository.findOneBy({ id });
+
+    if (!user) {
+      throw new NotFoundException(`Không tìm thấy người dùng với id = ${id}`);
+    }
+
+    return user;
   }
 
-  update(id: number, updateUserDto: UpdateUserDto) {
-    return `This action updates a #${id} user`;
+  async update(id: number, updateUserDto: UpdateUserDto): Promise<User> {
+    await this.usersRepository.update(id, updateUserDto);
+    return await this.findOne(id);
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} user`;
+  async remove(id: number): Promise<void> {
+    await this.usersRepository.delete(id);
   }
 }
