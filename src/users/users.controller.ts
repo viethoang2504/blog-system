@@ -11,6 +11,7 @@ import {
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { ResponseMessage } from 'src/decorator/customize';
 
 @Controller('users')
 export class UsersController {
@@ -22,6 +23,7 @@ export class UsersController {
   }
 
   @Get()
+  @ResponseMessage('Lấy dữ liệu người dùng')
   async findAll(
     @Query('current') currentPage = '1',
     @Query('pageSize') limit = '10',
